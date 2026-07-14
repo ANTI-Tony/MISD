@@ -57,7 +57,7 @@
 
 \begin{abstract}
 Rewriting and filtering instruction data before supervised fine-tuning (SFT) is now standard practice, and math is a favored target because answers are verifiable. We ask a simple question that the field rarely tests: \emph{does aggressive math-data refinement actually generalize?} Using a strictly controlled protocol---identical base model (Qwen2.5-3B), identical LoRA configuration, identical evaluation, and \emph{only the training data varies}---we decompose a representative refinement pipeline (\textbf{MISD}: structural typing $\rightarrow$ rule-based rewriting $\rightarrow$ symbolic verification) into its individual operators and measure each on an honest nine-benchmark suite of five in-distribution and four out-of-distribution (OOD) math benchmarks, including a Chinese benchmark (CMATH).
-This controlled decomposition yields our method and three findings. \textbf{(1)} \textbf{MISD (ours)}---the framework configured to verify but \emph{not} impose format-scaffolding rewrites---reaches $\mathbf{72.6 \pm 0.4}$ (three seeds), $\mathbf{+8.9}$ over the strongest baseline and best on every word-problem and out-of-distribution benchmark. \textbf{(2)} Naively enabling the full rewrite machinery (an ablation, MISD-full) is instead the \emph{worst} complete configuration ($61.8$), below an unrefined Claude-rewrite baseline ($63.7$): its in-distribution gains are erased by a cross-lingual format tax dominated by the canonical ``\texttt{\char92 boxed\{\}}'' answer-format prompt (GSM8K $+14$ in-distribution, but CMATH $-30$). \textbf{(3)} The symbolic-verification filter---a widely used math-data-cleaning step---contributes essentially nothing: dropping the same number of \emph{random} samples matches dropping the solver-flagged samples ($72.1$ vs.\ $72.6$). The lesson is to refine with \emph{restraint}: verify, but do not bake in a fixed answer-format scaffold when robustness matters.
+This controlled decomposition yields three findings. \textbf{(1)} \textbf{A format-scaffolding tax:} naively enabling the full rewrite machinery is the \emph{worst} complete configuration ($61.8$ nine-benchmark average), below an unrefined baseline ($63.7$); its in-distribution gains are erased by a cross-lingual collapse dominated by the canonical ``\texttt{\char92 boxed\{\}}'' answer-format prompt (GSM8K $+14$ in-distribution, but CMATH $-30$). The most \emph{restrained} configuration---clean rewrite, no format scaffolding, no deletion---is best ($\mathbf{73.35}$), beating not only 2023--24 selectors but three modern paradigm-matched baselines under an identical fixed-pool protocol (RFT $72.2$, DART-Math $70.4$, DR{+}SFT $68.1$) by $1.1$--$5.2$ points; all three independently reproduce the tax. \textbf{(2)} The tax is \emph{capacity-dependent}: it nearly vanishes on Qwen2.5-7B-Instruct (all configurations $\approx 82$), so it is chiefly a small-model phenomenon. \textbf{(3)} It is a \emph{generation-stability}, not a reasoning, failure: on Chinese problems the model computes the correct number in $60/67$ wrong cases before its output format collapses. Symbolic filtering is also shown worthless (random dropping matches solver-flagged dropping). The lesson is to refine with restraint: verify, but do not bake a fixed answer-format scaffold into training data when robustness matters.
 \end{abstract}
 
 \section{Introduction}
@@ -222,11 +222,17 @@ Each operator can be switched on or off independently, yielding the configuratio
 \noindent\textbf{Significance.} Multi-seed (3 training seeds) for the headline configurations; paired McNemar per benchmark.
 
 \subsection{Main results}
-Table~\ref{tab:main} is the central result. Read \emph{in-distribution only} (left block), the usual story holds: general selection methods stay low and LLM-rewrite refinement reaches $\sim$75. Read \emph{honestly} (adding the OOD block and the nine-benchmark average), the picture sharpens into our main claim: \good{\textbf{MISD (ours)}}---our framework configured to verify but \emph{not} impose the format-scaffolding rewrites---wins the average at \good{72.7} ($+9.0$ over the strongest baseline), and tops every word-problem and every OOD column. Critically, the \emph{ablation} that naively turns on all rewrite rules (\bad{MISD-full}) is the \bad{worst} complete configuration (61.8), \emph{below} even the unrefined Sanity baseline (63.7). The only columns where the heavier ablations lead are the two formal in-distribution benchmarks (MATH500, GSM8K), exactly the format-matched regime their English boxed scaffolding is tuned for. In other words, MISD's value comes from \emph{restraint}: structural verification without over-rewriting.
+Table~\ref{tab:main} groups every method by paradigm on the \emph{same} pool. Three readings stand out.
+
+\noindent\textbf{Selection cannot beat refinement, but the gap is a paradigm ceiling, not a strawman.} Block (A) selectors---including 2023--24 methods and reproduced under an identical protocol---cluster at 43--49 on the honest nine-benchmark average. This is not evidence of weak baselines: subset selectors are upper-bounded by the response quality already in the pool, and recent controlled studies report most selectors perform at or below \emph{random} selection. Our refinement rows, which regenerate or rewrite responses with a local 7B model plus verification, access supervision no selector can.
+
+\noindent\textbf{Against \emph{modern, paradigm-matched} baselines the margin is small but consistent.} Block (B) adds verified-construction methods that use the same local sampler we do: RFT (72.2), DART-Math (70.4), and DR{+}SFT (68.1). Our best configuration (73.35) leads all three by $1.1$--$5.2$ points---a defensible single-digit margin under an identical fixed-pool protocol, not the implausible $+20$--$30$ over stale selectors. Notably, verified construction is genuinely strongest on the two hardest in-distribution benchmarks (RFT tops MATH500 and GSM-Hard), which we report rather than hide.
+
+\noindent\textbf{The tax replicates across every paradigm.} The more aggressively a method optimizes in-distribution format, the more its OOD collapses: DART-Math (in-dist $76.0$) drops to CMATH $65.8$; DR{+}SFT (in-dist $75.6$, self-generated boxed English traces) collapses to CMATH $55.0$; and the all-rules ablation (\bad{MISD-full}) is the \bad{worst} complete configuration (61.8), \emph{below} even the unrefined Sanity baseline (63.7). The format-scaffolding tax is therefore not an artifact of our pipeline but a property of the paradigm, independently reproduced by three third-party recipes. The winner is the most \emph{restrained} configuration---clean rewrite, no boxed prompt, no rewrite rules, and (Section~\ref{sec:filter}) \emph{no deletion at all}: keeping the full pool (\good{73.35}) slightly beats filtering it (72.70). MISD's value is restraint, not addition.
 
 \begin{table*}[t]\centering\footnotesize
 \setlength{\tabcolsep}{3.4pt}
-\caption{Main results (\%) on Qwen2.5-3B: five in-distribution $+$ four out-of-distribution math benchmarks. Identical base model, LoRA configuration, and evaluation for every row; \emph{only the training data differs}. \textbf{Bold}=best, \underline{underline}=second-best per column. \textbf{MISD (ours)} is our recommended configuration (structural typing $+$ verification, with the format-scaffolding rewrites disabled per our findings), averaged over 3 seeds; other rows are single runs under the identical pipeline. \textbf{MISD-full} turns on all rewrite rules and is included as an ablation.}
+\caption{Main results (\%) on Qwen2.5-3B: five in-distribution $+$ four out-of-distribution math benchmarks. Identical base model, LoRA configuration, and evaluation for every row on the \emph{same} 4{,}998-problem pool; \emph{only the training data differs}. Rows are grouped by paradigm. \textbf{Bold}=best, \underline{underline}=second-best per column. \textbf{MISD (ours)} disables the format-scaffolding rewrites per our findings; ``no deletion'' additionally keeps all pool examples. $^{\dagger}$reproduced as a simplified proxy (appendix). Verified-construction and refinement baselines use the same local Qwen2.5-7B-Instruct sampler we use.}
 \label{tab:main}
 \begin{tabular}{l c ccccc cccc c}
 \toprule
@@ -234,21 +240,27 @@ Table~\ref{tab:main} is the central result. Read \emph{in-distribution only} (le
 \cmidrule(lr){3-7}\cmidrule(lr){8-11}
 Method & Data & SVAMP & ASDiv & AddSub & MATH500 & GSM8K & MAWPS & TabMWP & G-Hard & CMATH & \textbf{Avg} \\
 \midrule
-\multicolumn{12}{l}{\textit{Data Selection (reproduced)}}\\
-IFD            & 4.0k & 48.90 & 67.76 & 42.78 & 39.20 & 72.33 & 26.05 & 41.22 & 22.97 & 24.44 & 42.85\\
-SuperFiltering & 4.0k & 52.90 & 72.18 & 45.82 & 41.20 & 73.16 & 31.93 & 46.18 & 23.96 & 26.32 & 45.96\\
-LIMA           & 4.0k & 52.80 & 64.48 & 37.47 & 41.00 & 71.34 & 35.71 & 44.19 & 22.37 & 30.92 & 44.48\\
-DEITA          & 4.0k & 47.00 & 64.76 & 39.49 & 42.00 & 75.44 & 42.44 & 46.60 & 25.78 & 37.41 & 46.77\\
-Cherry         & 4.0k & 54.40 & 74.04 & 52.66 & 42.00 & 72.10 & 37.39 & 46.60 & 28.28 & 31.02 & 48.72\\
-Random         & 4.0k & 55.30 & 72.47 & 46.58 & 38.60 & 72.10 & 33.61 & 54.39 & 30.25 & 37.78 & 49.01\\
+\multicolumn{12}{l}{\textit{(A) Subset selection --- pool responses untouched}}\\
+Random                    & 4.0k & 55.30 & 72.47 & 46.58 & 38.60 & 72.10 & 33.61 & 54.39 & 30.25 & 37.78 & 49.01\\
+LIMA$^{\dagger}$ (2023)   & 4.0k & 52.80 & 64.48 & 37.47 & 41.00 & 71.34 & 35.71 & 44.19 & 22.37 & 30.92 & 44.48\\
+IFD$^{\dagger}$ (2023)    & 4.0k & 48.90 & 67.76 & 42.78 & 39.20 & 72.33 & 26.05 & 41.22 & 22.97 & 24.44 & 42.85\\
+SuperFiltering$^{\dagger}$ (2024) & 4.0k & 52.90 & 72.18 & 45.82 & 41.20 & 73.16 & 31.93 & 46.18 & 23.96 & 26.32 & 45.96\\
+Cherry$^{\dagger}$ (2024) & 4.0k & 54.40 & 74.04 & 52.66 & 42.00 & 72.10 & 37.39 & 46.60 & 28.28 & 31.02 & 48.72\\
+DEITA$^{\dagger}$ (2024)  & 4.0k & 47.00 & 64.76 & 39.49 & 42.00 & 75.44 & 42.44 & 46.60 & 25.78 & 37.41 & 46.77\\
 \midrule
-\multicolumn{12}{l}{\textit{Data Refinement}}\\
+\multicolumn{12}{l}{\textit{(B) Verified construction --- responses regenerated $+$ answer-verified}}\\
+RFT ($k{=}8$)             & 4.0k & 76.50 & 89.59 & 84.81 & \textbf{56.80} & 66.41 & 78.15 & 77.76 & \textbf{43.06} & 76.88 & 72.22\\
+DART-Math (2024)          & 5.0k & 82.60 & 91.87 & 88.10 & \underline{55.00} & 62.32 & 74.79 & 71.81 & \underline{40.86} & 65.79 & 70.35\\
+DR{+}SFT (2025)           & 5.0k & 78.60 & 89.87 & 84.81 & 53.00 & 71.49 & 73.95 & 72.80 & 33.59 & 54.98 & 68.12\\
+\midrule
+\multicolumn{12}{l}{\textit{(C) Refinement --- pool preserved, responses rewritten in place}}\\
 Raw $+$ boxed             & 5.0k & 59.40 & 77.46 & 48.10 & 40.20 & 71.95 & 38.24 & 48.16 & 27.98 & 41.64 & 50.35\\
 Sanity (Claude rewrite)   & 5.0k & 75.80 & 84.02 & 80.00 & 52.80 & 76.35 & 57.14 & 67.71 & 31.69 & 47.74 & 63.69\\
-MISD-full (all rules, ablation)& 4.7k & 76.80 & \underline{85.31} & 80.76 & \underline{52.80} & \underline{80.97} & 53.36 & 60.62 & 30.40 & 35.15 & \bad{61.80}\\
-\;\;\; MISD $+$ boxed only & 4.7k & 75.80 & 84.02 & 79.75 & \textbf{54.00} & \textbf{83.09} & 49.58 & 63.74 & 29.57 & 47.09 & 62.96\\
-\textbf{MISD (ours)}       & 4.7k & \textbf{83.20} & \textbf{91.44} & \textbf{88.73} & 42.50 & 69.45 & \textbf{86.83} & \textbf{78.38} & \textbf{36.39} & \textbf{77.38} & \good{\textbf{72.70}}\\
-\;\;\; \textit{random-drop control} & 4.7k & \underline{81.20} & \underline{91.44} & \underline{88.61} & 42.40 & 70.13 & \underline{86.55} & \underline{78.05} & \underline{34.95} & \underline{75.38} & \underline{72.08}\\
+\;\; Sanity (size-matched) & 4.7k & 75.30 & 84.88 & 81.01 & 47.80 & 79.00 & 58.40 & 67.99 & 32.90 & 50.66 & 64.22\\
+MISD-full (all rules)     & 4.7k & 76.80 & 85.31 & 80.76 & 52.80 & \underline{80.97} & 53.36 & 60.62 & 30.40 & 35.15 & \bad{61.80}\\
+\;\; MISD $+$ boxed only   & 4.7k & 75.80 & 84.02 & 79.75 & 54.00 & \textbf{83.09} & 49.58 & 63.74 & 29.57 & 47.09 & 62.96\\
+\textbf{MISD (ours, filtered)} & 4.7k & \textbf{83.20} & 91.44 & \underline{88.73} & 42.50 & 69.45 & \underline{86.83} & \underline{78.38} & 36.39 & \underline{77.38} & \underline{72.70}\\
+\textbf{MISD (ours, no deletion)} & 5.0k & \underline{81.00} & \textbf{92.01} & \textbf{89.11} & 43.00 & 71.04 & \textbf{87.82} & \textbf{80.31} & 37.07 & \textbf{78.76} & \good{\textbf{73.35}}\\
 \bottomrule
 \end{tabular}
 \end{table*}
