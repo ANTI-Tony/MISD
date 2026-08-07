@@ -1,18 +1,12 @@
-%File: MISD paper for AAAI 2026
-\documentclass[letterpaper]{article} % DO NOT CHANGE THIS
-\usepackage[submission]{aaai2026}  % DO NOT CHANGE THIS
-\usepackage{times}  % DO NOT CHANGE THIS
-\usepackage{helvet}  % DO NOT CHANGE THIS
-\usepackage{courier}  % DO NOT CHANGE THIS
-\usepackage[hyphens]{url}  % DO NOT CHANGE THIS
-\usepackage{graphicx} % DO NOT CHANGE THIS
-\urlstyle{rm} % DO NOT CHANGE THIS
-\def\UrlFont{\rm}  % DO NOT CHANGE THIS
-\usepackage{natbib}  % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
-\usepackage{caption} % DO NOT CHANGE THIS AND DO NOT ADD ANY OPTIONS TO IT
-\frenchspacing  % DO NOT CHANGE THIS
-\setlength{\pdfpagewidth}{8.5in} % DO NOT CHANGE THIS
-\setlength{\pdfpageheight}{11in} % DO NOT CHANGE THIS
+%File: MISD paper — ICLR 2027 submission
+\documentclass{article}
+\usepackage{iclr2027_conference,times}
+\usepackage[hyphens]{url}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\urlstyle{rm}
+\def\UrlFont{\rm}
+\usepackage{caption}
 
 \usepackage{algorithm}
 \usepackage{algorithmic}
@@ -36,20 +30,11 @@
 \newcommand{\cmark}{\ding{51}}
 \newcommand{\xmark}{\ding{55}}
 
-\pdfinfo{
-/TemplateVersion (2026.1)
-}
-
 \setcounter{secnumdepth}{2}
 
 \title{When Refining Math Instruction Data Hurts:\\A Controlled Study of Format Scaffolding and Verification Filtering}
 
-\author{
-    Anonymous Submission
-}
-\affiliations{
-    Anonymous Submission\\
-}
+\author{Anonymous authors\\Paper under double-blind review}
 
 \begin{document}
 
@@ -77,8 +62,9 @@ Under this lens the standard recipe looks much worse than its in-distribution nu
 \item Actionable guidance for practitioners: prefer light-touch refinement; do not impose a fixed answer-format scaffold if cross-lingual or OOD robustness matters; do not assume verification filtering adds value without a random-drop control.
 \end{itemize}
 
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   font=\scriptsize,
   raw/.style={draw=gray!55, rounded corners=2pt, fill=blue!4, align=left, text width=2.7cm, inner sep=3.5pt, minimum height=10mm},
@@ -134,9 +120,10 @@ Under this lens the standard recipe looks much worse than its in-distribution nu
 \node[fill=misdgreen!7, rounded corners, fit=(dr)(db), inner sep=2.4mm] {};
 \end{scope}
 \end{tikzpicture}
+}
 \caption{\textbf{Limitations of naive math instruction-data refinement, and our fix.} Existing/naive refinement operators each introduce a failure mode: rewriting into a canonical \texttt{\char92 boxed} English format imposes a cross-lingual \emph{format tax} (CMATH $-30$); solver-based filtering merely performs difficulty pruning (matched by random dropping); applying all rewrite rules injects unused template noise. \textbf{MISD} verifies structure \emph{without} forcing a format, preserving cross-lingual generalization and winning the honest nine-benchmark suite by $+8.9$.}
 \label{fig:motivation}
-\end{figure*}
+\end{figure}
 
 \section{Related Work}
 \textbf{Instruction-data selection.} LIMA \citep{zhou2023lima}, IFD/Cherry \citep{li2023quantity}, SuperFiltering \citep{li2024superfiltering}, and DEITA \citep{liu2023deita} score and subselect general instruction data. These are domain-agnostic; we include them as baselines and show they transfer poorly to math.
@@ -149,8 +136,9 @@ Under this lens the standard recipe looks much worse than its in-distribution nu
 \section{The Refinement Operators We Study}
 We instantiate the standard recipe as a three-stage pipeline and treat each stage as a toggleable operator (Figure~\ref{fig:arch}).
 
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   font=\scriptsize,
   icard/.style={draw=gray!55, rounded corners=2pt, fill=blue!5, align=left, text width=2.7cm, inner sep=3.5pt},
@@ -204,9 +192,10 @@ We instantiate the standard recipe as a three-stage pipeline and treat each stag
 \node[fill=goodbg!40, rounded corners, fit=(vin)(vo), inner sep=3mm] (vbg) {};
 \end{scope}
 \end{tikzpicture}
+}
 \caption{\textbf{The MISD framework (rich view).} A raw problem flows through three operator panels. \textbf{(a) Structure} prompts an LLM to assign six structural tags. \textbf{(b) Rewrite} applies only the rules triggered by those tags, additively (green/red text marks the added scaffolding); our study finds this format scaffolding---notably the \texttt{\char92 boxed} prompt (R3)---helps in-distribution but \emph{taxes} OOD, so \textbf{MISD (ours) disables it}. \textbf{(c) Verify} runs pure-Python safety checks (S1--S5, roll back on violation) and a SymPy answer-equivalence test before admitting the sample. \textbf{MISD (ours) $=$ (a)$+$(c)}; panel (b) is studied and switched off.}
 \label{fig:arch}
-\end{figure*}
+\end{figure}
 
 \noindent\textbf{Structure (typing).} Each raw problem is typed along six fields \{setup, conditions, question kind, format constraint, visual \texttt{asy}, MCQ\} by Qwen2.5-7B-Instruct cross-checked with regex. Typing gates which rewrite rules may fire.
 
@@ -233,10 +222,11 @@ Table~\ref{tab:main} groups every method by paradigm on the \emph{same} pool. Th
 
 \noindent\textbf{The tax replicates across every paradigm.} The more aggressively a method optimizes in-distribution format, the more its OOD collapses: DART-Math (in-dist $76.0$) drops to CMATH $65.8$; DR{+}SFT (in-dist $75.6$, self-generated boxed English traces) collapses to CMATH $55.0$; and the all-rules ablation (\bad{MISD-full}) is the \bad{worst} complete configuration (61.8), \emph{below} even the unrefined Sanity baseline (63.7). The format-scaffolding tax is therefore not an artifact of our pipeline but a property of the paradigm, independently reproduced by three third-party recipes. The winner is the most \emph{restrained} configuration---clean rewrite, no boxed prompt, no rewrite rules, and (Section~\ref{sec:filter}) \emph{no deletion at all}: keeping the full pool (\good{73.35}) slightly beats filtering it (72.70). MISD's value is restraint, not addition.
 
-\begin{table*}[t]\centering\footnotesize
+\begin{table}[t]\centering\footnotesize
 \setlength{\tabcolsep}{3.4pt}
 \caption{Main results (\%) on Qwen2.5-3B: five in-distribution $+$ four out-of-distribution math benchmarks. Identical base model, LoRA configuration, and evaluation for every row on the \emph{same} 4{,}998-problem pool; \emph{only the training data differs}. Rows are grouped by paradigm. \textbf{Bold}=best, \underline{underline}=second-best per column. \textbf{MISD (ours)} disables the format-scaffolding rewrites per our findings; ``no deletion'' additionally keeps all pool examples. $^{\dagger}$reproduced as a simplified proxy (appendix). Verified-construction and refinement baselines use the same local Qwen2.5-7B-Instruct sampler we use.}
 \label{tab:main}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{l c ccccc cccc c}
 \toprule
  & & \multicolumn{5}{c}{\textbf{In-Distribution}} & \multicolumn{4}{c}{\textbf{Out-of-Distribution}} & \\
@@ -266,7 +256,8 @@ MISD-full (all rules)     & 4.7k & 76.80 & 85.31 & 80.76 & 52.80 & \underline{80
 \textbf{MISD (ours, no deletion)} & 5.0k & \underline{81.00} & \textbf{92.01} & \textbf{89.11} & 43.00 & 71.04 & \textbf{87.82} & \textbf{80.31} & 37.07 & \textbf{78.76} & \good{\textbf{73.35}}\\
 \bottomrule
 \end{tabular}
-\end{table*}
+}
+\end{table}
 
 \subsection{The boxed prompt is the dominant harmful operator}
 Table~\ref{tab:ladder} adds operators one at a time. The decomposition is monotone and striking: the SymPy filter is roughly neutral, \textbf{the boxed prompt costs $-9.5$} on the honest suite, and the remaining rules cost a further $-1.2$. The boxed prompt---identified as ``the only useful rule'' by in-distribution ablation---is in fact the single most harmful intervention once OOD is counted: it lifts GSM8K extraction ($+14$) but collapses CMATH ($77\rightarrow47$) and MAWPS ($87\rightarrow50$).
@@ -316,6 +307,7 @@ Because the answer is already computed (Table~\ref{tab:rxe}), the tax should be 
 \section{Conclusion}
 A strictly controlled, honest evaluation overturns the in-distribution story of math instruction-data refinement. Rewriting problems into a canonical boxed English format raises in-distribution accuracy but imposes a large cross-lingual/OOD generalization tax, and the naive all-rules pipeline is the worst configuration on an honest nine-benchmark suite; restraint---no format scaffolding, no deletion---wins it, beating even modern verified-construction baselines (RFT, DART-Math, DR{+}SFT), all of which independently reproduce the tax. Mechanistically, the tax is not lost reasoning but an \emph{emission} failure: taxed models compute the answer ($R\!\approx\!82\%$) then collapse into cross-lingual token salad, so a collapse-aware decoder fully recovers the loss ($+29.0$ on Chinese, matching the restrained model) with no retraining, and does so across construction paradigms. The actionable message: refine lightly, do not bake in a fixed answer-format scaffold, and---since the tax is an emission channel---repair it at decode time or with format-desensitized supervision rather than by adding more data.
 
+\bibliographystyle{iclr2027_conference}
 \bibliography{misd}
 
 \end{document}
